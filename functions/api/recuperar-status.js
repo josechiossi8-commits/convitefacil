@@ -1,0 +1,18 @@
+// Consulta somente de leitura de UMA order de teste fixada no ambiente privado.
+// Não emite comprovante, não libera produto e nunca cria ou altera pagamentos.
+import {guard, authorized, readJson, reply, validRef, validMoney} from '../_seguranca.js';
+export async function onRequestPost({request,env}) {
+  const error=guard(request,env); if(error) return error;
+  if(!await authorized(request,env)) return reply({error:'Não autorizado'},401);
+  try { const body=await readJson(request); if(Object.keys(body).length) throw Error(); }
+  catch {return reply({error:'Dados inválidos'},400);}
+  const id=env.RECOVERY_TEST_ORDER_ID, ref=env.RECOVERY_TEST_REFERENCE, seller=env.RECOVERY_TEST_SELLER_ID;
+  if(env.RECOVERY_TEST_ENABLED!=='yes' || typeof id!=='string' || !/^ORDTST[A-Za-z0-9_-]{3,85}$/.test(id) || !validRef(ref) || typeof seller!=='string' || !/^[0-9]{1,24}$/.test(seller)) return reply({error:'Consulta do pedido anterior não configurada'},503);
+  try {
+    const r=await fetch('https://api.mercadopago.com/v1/orders/'+encodeURIComponent(id),{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Authorization':'Bearer '+env.MP_TEST_ACCESS_TOKEN_PAI,'Accept':'application/json'}});
+    if(!r.ok) return reply({error:'Consulta indisponível ou pedido não encontrado'},502);
+    const o=await r.json();
+    if(!o || o.id!==id || o.external_reference!==ref || String(o.user_id)!==seller || !validMoney(o) || typeof o.status!=='string' || !/^[a-z_]{1,40}$/.test(o.status)) return reply({error:'Dados não verificados ou divergentes'},502);
+    return reply({status:o.status,status_detail:typeof o.status_detail==='string'&&/^[a-z_]{1,40}$/.test(o.status_detail)?o.status_detail:null,amount:'5.00',currency:'BRL',notice:'Consulta informativa. Não recupera comprovante nem libera convite.'});
+  } catch {return reply({error:'Consulta de teste indisponível'},502);}
+}
