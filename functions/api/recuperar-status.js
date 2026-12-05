@@ -11,7 +11,9 @@ export async function onRequestPost({request,env}) {
   let stage='credencial';
   try {
     const token=env.MP_TEST_ACCESS_TOKEN_PAI;
-    if(typeof token!=='string' || !/^TEST-[\x21-\x7e]+$/.test(token)) return reply({error:'Credencial de teste indisponível ou inválida'},502);
+    // O prefixo APP_USR também pode identificar produção: o ambiente de teste
+    // deve ser confirmado pelo responsável, nunca inferido pelo prefixo.
+    if(typeof token!=='string' || !/^(?:TEST|APP_USR)-[\x21-\x7e]+$/.test(token)) return reply({error:'Credencial indisponível ou formato não reconhecido'},502);
     stage='tempo';
     const signal=AbortSignal.timeout(8000);
     stage='cabecalho';
