@@ -8,9 +8,16 @@ export async function onRequestPost({request,env}) {
   catch {return reply({error:'Dados inválidos'},400);}
   const id=env.RECOVERY_TEST_ORDER_ID, ref=env.RECOVERY_TEST_REFERENCE, seller=env.RECOVERY_TEST_SELLER_ID;
   if(env.RECOVERY_TEST_ENABLED!=='yes' || typeof id!=='string' || !/^ORDTST[A-Za-z0-9_-]{3,85}$/.test(id) || !validRef(ref) || typeof seller!=='string' || !/^[0-9]{1,24}$/.test(seller)) return reply({error:'Consulta do pedido anterior não configurada'},503);
-  let stage='rede';
+  let stage='credencial';
   try {
-    const r=await fetch('https://api.mercadopago.com/v1/orders/'+encodeURIComponent(id),{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Authorization':'Bearer '+env.MP_TEST_ACCESS_TOKEN_PAI,'Accept':'application/json'}});
+    const token=env.MP_TEST_ACCESS_TOKEN_PAI;
+    if(typeof token!=='string' || !/^TEST-[\x21-\x7e]+$/.test(token)) return reply({error:'Credencial de teste indisponível ou inválida'},502);
+    stage='tempo';
+    const signal=AbortSignal.timeout(8000);
+    stage='cabecalho';
+    const headers=new Headers({'Authorization':'Bearer '+token,'Accept':'application/json'});
+    stage='rede';
+    const r=await fetch('https://api.mercadopago.com/v1/orders/'+encodeURIComponent(id),{method:'GET',redirect:'error',signal,headers});
     stage='resposta';
     if(!r.ok) return reply({error:'Consulta indisponível ou pedido não encontrado'},502);
     const o=await r.json();
