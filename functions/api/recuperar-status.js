@@ -22,7 +22,18 @@ export async function onRequestPost({request,env}) {
     // Preview: manual não envia a credencial a um redirecionamento.
     const r=await fetch('https://api.mercadopago.com/v1/orders/'+encodeURIComponent(id),{method:'GET',redirect:'manual',signal,headers});
     stage='resposta';
-    if(!r.ok) return reply({error:'Mercado Pago respondeu HTTP '+r.status+' (prévia de credencial atualizada)'},502);
+    if(!r.ok) {
+      if(r.status===404) {
+        try {
+          const me=await fetch('https://api.mercadolibre.com/users/me',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(8000),headers});
+          if(me.ok) {
+            const user=await me.json();
+            if(user && user.id != null) return reply({error:'Pedido não encontrado; vendedor configurado '+(String(user.id)===seller?'corresponde à credencial':'não corresponde à credencial')},502);
+          }
+        } catch {}
+      }
+      return reply({error:'Mercado Pago respondeu HTTP '+r.status+' (diagnóstico vendedor 2)'},502);
+    }
     const o=await r.json();
     if(!o || o.id!==id || o.external_reference!==ref || String(o.user_id)!==seller || !validMoney(o) || typeof o.status!=='string' || !/^[a-z_]{1,40}$/.test(o.status)) return reply({error:'Dados não verificados ou divergentes'},502);
     return reply({status:o.status,status_detail:typeof o.status_detail==='string'&&/^[a-z_]{1,40}$/.test(o.status_detail)?o.status_detail:null,amount:'5.00',currency:'BRL',notice:'Consulta informativa. Não recupera comprovante nem libera convite.'});
