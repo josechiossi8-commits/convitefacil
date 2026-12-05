@@ -19,7 +19,7 @@ export async function onRequestPost({request,env}) {
     stage='cabecalho';
     const headers=new Headers({'Authorization':'Bearer '+token,'Accept':'application/json'});
     stage='rede';
-    // manual é compatível com a prévia e nunca envia a credencial a um redirecionamento.
+    // Preview: manual não envia a credencial a um redirecionamento.
     const r=await fetch('https://api.mercadopago.com/v1/orders/'+encodeURIComponent(id),{method:'GET',redirect:'manual',signal,headers});
     stage='resposta';
     if(!r.ok) return reply({error:'Mercado Pago respondeu HTTP '+r.status},502);
